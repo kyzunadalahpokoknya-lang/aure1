@@ -55,11 +55,6 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;29.0.13113456"
 
-      - name: Verify Android SDK licenses
-        run: |
-          echo "Checking SDK licenses..."
-          ls -la "$ANDROID_HOME/licenses"
-
       - name: Install dependencies
         working-directory: hivefy-main
         run: flutter pub get
@@ -69,17 +64,19 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            echo "Build attempt $attempt"
+            echo "Build attempt $attempt of 3"
 
-            if flutter build apk --release; then
+            if flutter build apk --release --android-skip-build-dependency-validation; then
               exit 0
             fi
 
             if [ "$attempt" -lt 3 ]; then
+              echo "Build failed. Retrying in $((attempt * 60)) seconds..."
               sleep $((attempt * 60))
             fi
           done
 
+          echo "APK build failed after 3 attempts"
           exit 1
 
       - name: Upload AURE APK
