@@ -49,23 +49,48 @@ jobs:
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
 
+      - name: Verify Flutter project
+        shell: bash
+        run: |
+          if [ ! -f "hivefy-main/pubspec.yaml" ]; then
+            echo "ERROR: hivefy-main/pubspec.yaml not found"
+            echo "Repository contents:"
+            ls -la
+            exit 1
+          fi
+
+          echo "Flutter project found: hivefy-main"
+
       - name: Flutter doctor
         run: flutter doctor -v
 
       - name: Get dependencies
+        working-directory: hivefy-main
         run: flutter pub get
 
       - name: Analyze Flutter
+        working-directory: hivefy-main
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Build AURE APK
+        working-directory: hivefy-main
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Verify APK
         run: |
-          flutter build apk --release --android-skip-build-dependency-validation
+          APK="hivefy-main/build/app/outputs/flutter-apk/app-release.apk"
+
+          if [ ! -s "$APK" ]; then
+            echo "ERROR: APK not found or empty"
+            exit 1
+          fi
+
+          ls -lh "$APK"
 
       - name: Upload AURE APK
         uses: actions/upload-artifact@v4
         with:
           name: AURE-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: hivefy-main/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
