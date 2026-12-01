@@ -1,3 +1,4 @@
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -6,14 +7,17 @@ import 'package:palette_generator_master/palette_generator_master.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // AURÉ Pure White Liquid Glass theme
-const Color spotifyBgColor = Color(0xFFF5F7FA); // soft white background
-const Color spotifyGreen = Color(0xFF2C3E50); // neutral dark for accents (was green)
+const Color spotifyBgColor = Color(0xFFF5F7FA);
+const Color spotifyGreen = Color(0xFF2C3E50);
+
 const Color aureWhite = Color(0xFFFFFFFF);
-const Color aureGlass = Color(0xB3FFFFFF); // 70% white
+const Color aureGlass = Color(0xB3FFFFFF);
 const Color aureGlassBorder = Color(0x66FFFFFF);
 const Color aureInk = Color(0xFF1A1D21);
+const Color aureInk10 = Color(0x1A1A1D21);
+const Color aureInk70 = Color(0xB31A1D21);
 const Color aureMuted = Color(0xFF6B7280);
-const Color aureCard = Color(0xE6FFFFFF); // almost opaque white card
+const Color aureCard = Color(0xE6FFFFFF);
 const Color aureShadow = Color(0x1A000000);
 
 class ThemeController {
@@ -62,9 +66,10 @@ class ThemeController {
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final isDark = prefs.getBool('isDarkTheme');
+
     if (isDark != null) {
       themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
-      prefs.setBool('isDarkTheme', isDark);
+      await prefs.setBool('isDarkTheme', isDark);
     } else {
       themeNotifier.value = ThemeMode.system;
     }
@@ -72,21 +77,24 @@ class ThemeController {
 
   static Future<void> toggleTheme(bool isDark) async {
     themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isDarkTheme', isDark);
   }
 
   static bool isDarkFromContext(BuildContext context) {
     final mode = themeNotifier.value;
+
     if (mode == ThemeMode.system) {
       final brightness = MediaQuery.of(context).platformBrightness;
       return brightness == Brightness.dark;
     }
+
     return mode == ThemeMode.dark;
   }
 }
 
-// colour defins
+// Dominant color extraction
 
 Future<Color> getDominantColorFromImage(String imageUrl) async {
   try {
@@ -109,9 +117,11 @@ Future<Color> getDominantColorFromImage(String imageUrl) async {
 
     final entries = <Map<String, dynamic>>[];
     int maxPop = 0;
+
     for (final e in palette.paletteColors) {
       final Color c = (e as dynamic).color as Color;
       final int population = pop0(e);
+
       maxPop = max(maxPop, population);
       entries.add({'color': c, 'pop': population});
     }
@@ -127,6 +137,7 @@ Future<Color> getDominantColorFromImage(String imageUrl) async {
     for (final e in entries) {
       final Color col = e['color'] as Color;
       final int pop = e['pop'] as int;
+
       if (col.a < 230) continue;
 
       final hsl = HSLColor.fromColor(col);
@@ -134,16 +145,17 @@ Future<Color> getDominantColorFromImage(String imageUrl) async {
       final s = hsl.saturation;
       final h = hsl.hue;
 
-      // reject unusable colors
+      // Reject unusable colors.
       if (l >= 0.9 || l <= 0.08) continue;
       if (s < 0.1) continue;
       if ((h >= 45 && h <= 65) && l > 0.6) continue;
-      if ((h >= 170 && h <= 210) && l > 0.35) continue; // cyan / sky blue
+      if ((h >= 170 && h <= 210) && l > 0.35) continue;
       if ((h >= 210 && h <= 250) && s > 0.55 && l > 0.4) continue;
       if (h >= 180 && h <= 210 && l > 0.5) continue;
 
       final lightScore =
           1.0 - ((targetLightness - l).abs() / 0.5).clamp(0.0, 1.0);
+
       final popNorm = maxPop > 0 ? (pop / maxPop) : 0.0;
 
       final score =
@@ -162,36 +174,37 @@ Future<Color> getDominantColorFromImage(String imageUrl) async {
 
     HSLColor hsl = HSLColor.fromColor(bestColor);
 
-    // --- 🔥 Post-fix: correct unwanted blue/cyan tones ---
+    // Correct unwanted blue/cyan tones.
     double h = hsl.hue;
     double s = hsl.saturation;
     double l = hsl.lightness;
 
     if (h >= 170 && h <= 210) {
-      // Sky blue → warm amber-brown
+      // Sky blue -> warm amber-brown.
       h = 30;
       s = (s * 0.7).clamp(0.0, 1.0);
       l = (l * 0.55).clamp(0.0, 0.6);
     } else if (h >= 210 && h <= 250) {
-      // Pure blue → indigo-violet
+      // Pure blue -> indigo-violet.
       h = 265;
       s = (s * 0.6).clamp(0.0, 1.0);
       l = (l * 0.5).clamp(0.0, 0.55);
     } else if ((h >= 40 && h <= 65 && l > 0.45) ||
         (h >= 70 && h <= 150 && l > 0.55)) {
-      // Bright yellow or light green → brownish tone
+      // Bright yellow or light green -> brownish tone.
       h = 30;
       s = (s * 0.7).clamp(0.0, 1.0);
       l = (l * 0.55).clamp(0.0, 0.6);
     }
 
-    // --- Saturation & lightness tweaks for readability ---
+    // Saturation and lightness adjustments.
     if (s < 0.25) s = (s + 0.25).clamp(0.0, 1.0);
     l = l.clamp(0.18, 0.65);
 
     hsl = HSLColor.fromAHSL(hsl.alpha, h, s, l);
 
     final result = hsl.toColor();
+
     debugPrint('--> corrected dominant colour: $result');
 
     return result;
@@ -201,7 +214,7 @@ Future<Color> getDominantColorFromImage(String imageUrl) async {
   }
 }
 
-// lighter but safe
+// Lighter but safe.
 Color getDominantLighter(Color? color, {double lightenFactor = 0.22}) {
   final baseColor = color ?? Colors.indigo.shade800;
   final hsl = HSLColor.fromColor(baseColor);
@@ -212,7 +225,7 @@ Color getDominantLighter(Color? color, {double lightenFactor = 0.22}) {
   return hsl.withLightness(newLight).withSaturation(newSat).toColor();
 }
 
-// darker but not dead black
+// Darker but not dead black.
 Color getDominantDarker(Color? color, {double darkenFactor = 0.18}) {
   final baseColor = color ?? Colors.indigo.shade800;
   final hsl = HSLColor.fromColor(baseColor);
