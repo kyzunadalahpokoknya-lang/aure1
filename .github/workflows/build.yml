@@ -26,17 +26,14 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.38.0'
+          flutter-version: "3.38.0"
           channel: stable
           cache: true
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -44,43 +41,31 @@ jobs:
       - name: Install Android SDK packages
         run: |
           sdkmanager --install \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
             "ndk;29.0.13113456"
 
-      - name: Verify Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          sdkmanager --list_installed
+      - name: Accept Android licenses
+        run: yes | sdkmanager --licenses || true
 
-      - name: Install dependencies
-        working-directory: hivefy-main
+      - name: Flutter doctor
+        run: flutter doctor -v
+
+      - name: Get dependencies
         run: flutter pub get
 
-      - name: Build release APK
-        working-directory: hivefy-main
-        shell: bash
+      - name: Analyze Flutter
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build AURE APK
         run: |
-          for attempt in 1 2 3; do
-            echo "Build attempt $attempt of 3"
-
-            if flutter build apk --release --android-skip-build-dependency-validation; then
-              exit 0
-            fi
-
-            if [ "$attempt" -lt 3 ]; then
-              echo "Build failed. Retrying in $((attempt * 60)) seconds..."
-              sleep $((attempt * 60))
-            fi
-          done
-
-          echo "APK build failed after 3 attempts"
-          exit 1
+          flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Upload AURE APK
         uses: actions/upload-artifact@v4
         with:
-          name: AURE-Release-APK
-          path: hivefy-main/build/app/outputs/flutter-apk/app-release.apk
+          name: AURE-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
